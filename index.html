@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>巴黎行程</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1b3f94">
+<meta name="apple-mobile-web-app-title" content="巴黎行程">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#1b3f94;color:#1a1f3d;font:17px/1.6 "Noto Sans TC","PingFang TC",system-ui,sans-serif;padding:24px}
+main{width:100%;max-width:380px;background:#fff8f1;border-radius:14px;padding:26px 22px 22px;text-align:center}
+img{width:84px;height:84px;border-radius:18px}h1{margin:12px 0 4px;font-size:28px}p{margin:0 0 16px}
+label{display:block;text-align:start;font-weight:700;margin-bottom:6px}
+input{width:100%;height:52px;font-size:20px;text-align:center;letter-spacing:.04em;border:2px solid #1b3f94;border-radius:10px;background:#fff;color:inherit}
+button{width:100%;height:52px;margin-top:12px;border:0;border-radius:10px;background:#d8232a;color:#fff;font-size:18px;font-weight:700;font-family:inherit;cursor:pointer}
+button:disabled{opacity:.6}:focus-visible{outline:3px solid #f6c957;outline-offset:2px}#m{min-height:1.6em;margin:12px 0 0;font-weight:700;color:#b81c22}
+</style>
+</head>
+<body>
+<main>
+  <img src="icon-192.png" alt="">
+  <h1>巴黎行程</h1>
+  <p id="w">正在打開…</p>
+  <form id="f" hidden><label for="p">密碼</label><input id="p" name="password" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required><button id="b">打開</button></form>
+  <p id="m" role="alert"></p>
+</main>
+<script>
+(async () => {
+  const $ = i => document.getElementById(i), KEY = 'parisFriends.v1.pw';
+  const get = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } }, set = v => { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch (e) { } };
+  const clean = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+  if (!window.crypto || !crypto.subtle || !window.DecompressionStream) { $('w').textContent = '這個瀏覽器太舊，或網址不是 https 開頭。請更新手機，用 Safari 或 Chrome 打開。'; return; }
+  let data; try { const r = await fetch('trip.bin', { cache: 'no-cache' }); if (!r.ok) throw 0; data = new Uint8Array(await r.arrayBuffer()); } catch (e) { $('w').textContent = '讀不到行程資料，請檢查網路再重新整理。'; return; }
+  async function open(pw) {
+    const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(clean(pw)), 'PBKDF2', false, ['deriveKey']);
+    const K = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: data.slice(0, 16), iterations: 600000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(16, 28) }, K, data.slice(28));
+    return new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  }
+  const show = html => { document.open(); document.write(html); document.close(); };
+  const h = /^#k=(.+)$/.exec(location.hash); let saved = get();
+  if (h) { saved = decodeURIComponent(h[1]); history.replaceState(null, '', location.pathname); }
+  if (saved) { try { const t = await open(saved); set(clean(saved)); show(t); return; } catch (e) { set(null); } }
+  $('w').textContent = '輸入一次密碼，這支手機之後就不用再輸入。'; $('f').hidden = false;
+  $('f').addEventListener('submit', async e => {
+    e.preventDefault(); $('b').disabled = true; $('m').textContent = '';
+    try { const t = await open($('p').value); set(clean($('p').value)); show(t); } catch (x) { $('m').textContent = '密碼不對，再看一次。'; $('b').disabled = false; $('p').focus(); }
+  });
+})();
+</script>
+</body>
+</html>
